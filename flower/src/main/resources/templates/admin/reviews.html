@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Модерация отзывов - Magic Flower</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-light bg-light">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/}">
+            <i class="fas fa-spa me-2"></i>
+            <strong>Magic Flower</strong>
+        </a>
+        <div class="navbar-nav ms-auto">
+            <a class="btn btn-outline-primary me-2" th:href="@{/admin}">
+                <i class="fas fa-arrow-left me-1"></i>В админ-панель
+            </a>
+            <a class="btn btn-outline-secondary" th:href="@{/}">
+                <i class="fas fa-home me-1"></i>На сайт
+            </a>
+        </div>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <h1><i class="fas fa-star me-2"></i>Модерация отзывов</h1>
+
+    <div class="card mt-4">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Товар</th>
+                        <th>Пользователь</th>
+                        <th>Оценка</th>
+                        <th>Комментарий</th>
+                        <th>Дата</th>
+                        <th>Статус</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="review : ${reviews}">
+                        <td th:text="${review.reviewId}"></td>
+                        <td th:text="${review.product.productName}"></td>
+                        <td th:text="${review.user.firstName + ' ' + review.user.lastName}"></td>
+                        <td>
+                            <span th:text="${review.rating}"></span>/5
+                            <div class="text-warning">
+                                <i th:each="i : ${#numbers.sequence(1, review.rating)}" class="fas fa-star"></i>
+                                <i th:each="i : ${#numbers.sequence(review.rating + 1, 5)}" class="far fa-star"></i>
+                            </div>
+                        </td>
+                        <td th:text="${review.comment ?: 'Без комментария'}"></td>
+                        <td th:text="${#temporals.format(review.reviewDate, 'dd.MM.yyyy')}"></td>
+                        <td>
+                            <span th:if="${review.isApproved}" class="badge bg-success">Одобрен</span>
+                            <span th:unless="${review.isApproved}" class="badge bg-warning">Ожидает</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

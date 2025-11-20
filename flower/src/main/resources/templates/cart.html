@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <title>Корзина - Magic Flower</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .cart-item {
+            border-bottom: 1px solid #dee2e6;
+            padding: 1rem 0;
+        }
+        .quantity-input {
+            width: 80px;
+        }
+        .empty-cart {
+            text-align: center;
+            padding: 3rem 0;
+        }
+        .product-image {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+        .stock-warning {
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 4px;
+            padding: 0.5rem;
+            margin-top: 0.5rem;
+            font-size: 0.875rem;
+        }
+        .stock-danger {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 4px;
+            padding: 0.5rem;
+            margin-top: 0.5rem;
+            font-size: 0.875rem;
+        }
+        .checkout-disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-light bg-light">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/}">
+            <i class="fas fa-spa me-2"></i>
+            <strong>Magic Flower</strong>
+        </a>
+        <div class="navbar-nav ms-auto">
+            <a class="btn btn-outline-primary me-2" th:href="@{/catalog}">
+                <i class="fas fa-arrow-left me-1"></i>Продолжить покупки
+            </a>
+            <a class="btn btn-outline-secondary" th:href="@{/orders}">
+                <i class="fas fa-shopping-bag me-1"></i>Мои заказы
+            </a>
+        </div>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <h1><i class="fas fa-shopping-cart me-2"></i>Корзина</h1>
+
+    <div id="loadingMessage" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Загрузка...</span>
+        </div>
+        <p class="mt-2">Загрузка корзины...</p>
+    </div>
+
+    <div id="cartContent" style="display: none;">
+        <!-- Корзина пуста -->
+        <div id="emptyCart" class="empty-cart" style="display: none;">
+            <i class="fas fa-shopping-cart fa-4x text-muted mb-3"></i>
+            <h3>Корзина пуста</h3>
+            <p class="text-muted mb-4">Добавьте товары из каталога</p>
+            <a th:href="@{/catalog}" class="btn btn-primary btn-lg">
+                <i class="fas fa-store me-2"></i>Перейти в каталог
+            </a>
+        </div>
+
+        <!-- Товары в корзине -->
+        <div id="cartItems" style="display: none;">
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">Товары в корзине</h5>
+                            <button class="btn btn-outline-danger btn-sm" onclick="clearCart()">
+                                <i class="fas fa-trash me-1"></i>Очистить корзину
+                            </button>
+                        </div>
+                        <div class="card-body" id="cartItemsList">
+                            <!-- Товары будут загружены через JavaScript -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0">Оформление заказа</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">Адрес доставки *</label>
+                                <textarea class="form-control" id="shippingAddress" rows="3"
+                                          placeholder="Введите полный адрес доставки" required></textarea>
+                                <div class="form-text">Укажите город, улицу, дом, квартиру</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Комментарий к заказу</label>
+                                <textarea class="form-control" id="customerNotes" rows="2"
+                                          placeholder="Дополнительные пожелания, время доставки и т.д."></textarea>
+                            </div>
+                            <div class="d-grid gap-2">
+                                <button class="btn btn-primary btn-lg" onclick="createOrderFromCart()" id="checkoutButton">
+                                    <i class="fas fa-check me-2"></i>Оформить заказ
+                                </button>
+                                <small class="text-muted text-center">
+                                    Нажимая кнопку, вы соглашаетесь с условиями доставки
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mt-3">
+                        <div class="card-body">
+                            <h6>Итого</h6>
+                            <div class="d-flex justify-content-between mb-2">
+                                <span>Товары (<span id="itemsCount">0</span> шт.):</span>
+                                <span id="subtotal">0 ₽</span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-2">
+                                <span>Доставка:</span>
+                                <span class="text-success">Бесплатно</span>
+                            </div>
+                            <hr>
+                            <div class="d-flex justify-content-between fw-bold fs-5">
+                                <span>Общая сумма:</span>
+                                <span id="totalAmount">0 ₽</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно успешного оформления -->
+<div class="modal fade" id="successModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-success">
+                    <i class="fas fa-check-circle me-2"></i>Заказ оформлен!
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <i class="fas fa-shopping-bag fa-4x text-success mb-3"></i>
+                <h4>Заказ успешно создан</h4>
+                <p class="text-muted">Номер вашего заказа: <strong id="orderNumber"></strong></p>
+                <p>Вы будете перенаправлены на страницу заказов через несколько секунд...</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Остаться</button>
+                <button type="button" class="btn btn-primary" onclick="goToOrders()">
+                    Перейти к заказам
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let cartItems = [];
+    let currentOrderNumber = null;
+
+    // Загрузка корзины
+    async function loadCart() {
+        showLoading(true);
+
+        try {
+            const response = await fetch('/api/cart');
+            if (response.ok) {
+                cartItems = await response.json();
+                console.log('🛒 Загружены товары корзины:', cartItems);
+                displayCart();
+            } else {
+                throw new Error('Ошибка при загрузке корзины');
+            }
+        } catch (error) {
+            console.error('❌ Ошибка загрузки корзины:', error);
+            showError('Ошибка при загрузке корзины');
+            displayCart();
+        } finally {
+            showLoading(false);
+        }
+    }
+
+    // Отображение корзины
+    function displayCart() {
+        const cartContent = document.getElementById('cartContent');
+        const emptyCart = document.getElementById('emptyCart');
+        const cartItemsDiv = document.getElementById('cartItems');
+        const checkoutButton = document.getElementById('checkoutButton');
+
+        cartContent.style.display = 'block';
+
+        if (!cartItems || cartItems.length === 0) {
+            emptyCart.style.display = 'block';
+            cartItemsDiv.style.display = 'none';
+            return;
+        }
+
+        emptyCart.style.display = 'none';
+        cartItemsDiv.style.display = 'block';
+
+        // Проверяем доступность всех товаров
+        let allItemsAvailable = true;
+        let warningMessage = '';
+
+        for (const item of cartItems) {
+            if (!item.product.isActive) {
+                allItemsAvailable = false;
+                warningMessage = `Товар "${item.product.productName}" недоступен`;
+                break;
+            }
+            if (item.quantity > item.product.stockQuantity) {
+                allItemsAvailable = false;
+                warningMessage = `Недостаточно товара "${item.product.productName}". Доступно: ${item.product.stockQuantity} шт.`;
+                break;
+            }
+        }
+
+        // Обновляем кнопку оформления
+        updateCheckoutButton(allItemsAvailable, warningMessage);
+
+        // Отображение товаров
+        displayCartItems();
+
+        updateTotals();
+    }
+
+    // Обновление кнопки оформления заказа
+    function updateCheckoutButton(isAvailable, warningMessage) {
+        const checkoutButton = document.getElementById('checkoutButton');
+
+        if (!isAvailable) {
+            checkoutButton.disabled = true;
+            checkoutButton.classList.add('checkout-disabled');
+            checkoutButton.title = warningMessage;
+            checkoutButton.innerHTML = `<i class="fas fa-exclamation-triangle me-2"></i>Невозможно оформить`;
+        } else {
+            checkoutButton.disabled = false;
+            checkoutButton.classList.remove('checkout-disabled');
+            checkoutButton.title = '';
+            checkoutButton.innerHTML = `<i class="fas fa-check me-2"></i>Оформить заказ`;
+        }
+    }
+
+    // Отображение товаров корзины
+    function displayCartItems() {
+        const cartItemsList = document.getElementById('cartItemsList');
+
+        cartItemsList.innerHTML = cartItems.map(item => {
+            const isLowStock = item.product.stockQuantity < 10 && item.product.stockQuantity > 0;
+            const isOutOfStock = item.product.stockQuantity === 0;
+            const isUnavailable = !item.product.isActive;
+            const maxQuantity = item.product.stockQuantity;
+
+            return `
+                <div class="cart-item">
+                    <div class="row align-items-center">
+                        <div class="col-md-2">
+                            <img src="https://via.placeholder.com/80x80?text=Product"
+                                 class="product-image"
+                                 alt="${item.product.productName}">
+                        </div>
+                        <div class="col-md-4">
+                            <h6 class="mb-1">${item.product.productName}</h6>
+                            <small class="text-muted">${item.unitPrice} ₽/шт.</small>
+                            ${isUnavailable ?
+                `<div class="stock-danger text-danger">
+                                    <i class="fas fa-times-circle me-1"></i> Товар недоступен
+                                </div>` :
+                isOutOfStock ?
+                    `<div class="stock-danger text-danger">
+                                    <i class="fas fa-times-circle me-1"></i> Нет в наличии
+                                </div>` :
+                    isLowStock ?
+                        `<div class="stock-warning text-warning">
+                                    <i class="fas fa-exclamation-triangle me-1"></i>
+                                    Осталось всего: ${item.product.stockQuantity} шт.
+                                </div>` : ''}
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-sm">
+                                <button class="btn btn-outline-secondary" type="button"
+                                        onclick="updateQuantity(${item.product.productId}, ${item.quantity - 1})"
+                                        ${item.quantity <= 1 ? 'disabled' : ''}>
+                                    <i class="fas fa-minus"></i>
+                                </button>
+                                <input type="number" class="form-control text-center quantity-input"
+                                       value="${item.quantity}" min="1" max="${maxQuantity}"
+                                       onchange="updateQuantity(${item.product.productId}, parseInt(this.value))"
+                                       ${isUnavailable || isOutOfStock ? 'disabled' : ''}>
+                                <button class="btn btn-outline-secondary" type="button"
+                                        onclick="updateQuantity(${item.product.productId}, ${item.quantity + 1})"
+                                        ${item.quantity >= maxQuantity || isUnavailable || isOutOfStock ? 'disabled' : ''}>
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <span class="fw-bold">${parseFloat(item.subtotal).toFixed(2)} ₽</span>
+                        </div>
+                        <div class="col-md-1">
+                            <button class="btn btn-outline-danger btn-sm"
+                                    onclick="removeFromCart(${item.product.productId})"
+                                    title="Удалить из корзины">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // Обновление количества товара
+    async function updateQuantity(productId, newQuantity) {
+        if (newQuantity < 1) {
+            removeFromCart(productId);
+            return;
+        }
+
+        // Находим товар для проверки запаса
+        const cartItem = cartItems.find(item => item.product.productId === productId);
+        if (cartItem && newQuantity > cartItem.product.stockQuantity) {
+            showError(`Недостаточно товара на складе. Доступно: ${cartItem.product.stockQuantity} шт.`);
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/cart/items/${productId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    quantity: parseInt(newQuantity)
+                })
+            });
+
+            if (response.ok) {
+                showAlert('Количество обновлено', 'success');
+                loadCart();
+            } else {
+                const errorText = await response.text();
+                throw new Error(errorText || 'Ошибка при обновлении количества');
+            }
+        } catch (error) {
+            console.error('❌ Ошибка обновления количества:', error);
+            showError('Ошибка при обновлении количества: ' + error.message);
+        }
+    }
+
+    // Удаление из корзины
+    async function removeFromCart(productId) {
+        if (!confirm('Вы уверены, что хотите удалить товар из корзины?')) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/cart/items/${productId}`, {
+                method: 'DELETE'
+            });
+
+            if (response.ok) {
+                showAlert('Товар удален из корзины', 'success');
+                loadCart();
+            } else {
+                throw new Error('Ошибка при удалении товара');
+            }
+        } catch (error) {
+            console.error('❌ Ошибка удаления товара:', error);
+            showError('Ошибка при удалении товара');
+        }
+    }
+
+    // Очистка корзины
+    async function clearCart() {
+        if (!confirm('Вы уверены, что хотите очистить всю корзину?')) {
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/cart', {
+                method: 'DELETE'
+            });
+
+            if (response.ok) {
+                showAlert('Корзина очищена', 'success');
+                loadCart();
+            } else {
+                throw new Error('Ошибка при очистке корзины');
+            }
+        } catch (error) {
+            console.error('❌ Ошибка очистки корзины:', error);
+            showError('Ошибка при очистке корзины');
+        }
+    }
+
+    // Создание заказа из корзины
+    async function createOrderFromCart() {
+        const shippingAddress = document.getElementById('shippingAddress').value.trim();
+        const customerNotes = document.getElementById('customerNotes').value.trim();
+
+        // Валидация
+        if (!shippingAddress) {
+            showError('Пожалуйста, укажите адрес доставки');
+            document.getElementById('shippingAddress').focus();
+            return;
+        }
+
+        if (!cartItems || cartItems.length === 0) {
+            showError('Корзина пуста');
+            return;
+        }
+
+        // Проверяем доступность всех товаров
+        for (const item of cartItems) {
+            if (!item.product.isActive) {
+                showError(`Товар "${item.product.productName}" недоступен для заказа`);
+                return;
+            }
+            if (item.quantity > item.product.stockQuantity) {
+                showError(`Недостаточно товара "${item.product.productName}". Доступно: ${item.product.stockQuantity} шт.`);
+                return;
+            }
+        }
+
+        try {
+            const orderData = {
+                shippingAddress: shippingAddress,
+                customerNotes: customerNotes
+            };
+
+            console.log('📦 Отправка заказа:', orderData);
+
+            const response = await fetch('/api/orders/create-from-cart', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(orderData)
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                console.log('✅ Заказ успешно создан:', result);
+                currentOrderNumber = result.order.orderId;
+                showSuccessModal(result.order.orderId);
+            } else {
+                console.error('❌ Ошибка сервера:', result);
+                throw new Error(result.message || 'Ошибка при создании заказа');
+            }
+        } catch (error) {
+            console.error('❌ Ошибка создания заказа:', error);
+            showError('Ошибка при оформлении заказа: ' + error.message);
+        }
+    }
+
+    // Обновление итогов
+    function updateTotals() {
+        if (!cartItems || cartItems.length === 0) {
+            document.getElementById('subtotal').textContent = '0 ₽';
+            document.getElementById('totalAmount').textContent = '0 ₽';
+            document.getElementById('itemsCount').textContent = '0';
+            return;
+        }
+
+        const subtotal = cartItems.reduce((sum, item) => sum + parseFloat(item.subtotal), 0);
+        const itemsCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+
+        document.getElementById('subtotal').textContent = subtotal.toFixed(2) + ' ₽';
+        document.getElementById('totalAmount').textContent = subtotal.toFixed(2) + ' ₽';
+        document.getElementById('itemsCount').textContent = itemsCount;
+    }
+
+    // Показать модальное окно успеха
+    function showSuccessModal(orderNumber) {
+        document.getElementById('orderNumber').textContent = '#' + orderNumber;
+        const modal = new bootstrap.Modal(document.getElementById('successModal'));
+        modal.show();
+
+        // Автоматическое перенаправление через 5 секунд
+        setTimeout(() => {
+            if (document.getElementById('successModal').style.display !== 'none') {
+                goToOrders();
+            }
+        }, 5000);
+    }
+
+    // Переход на страницу заказов
+    function goToOrders() {
+        window.location.href = '/orders';
+    }
+
+    // Вспомогательные функции
+    function showLoading(show) {
+        document.getElementById('loadingMessage').style.display = show ? 'block' : 'none';
+    }
+
+    function showError(message) {
+        showAlert(message, 'danger');
+    }
+
+    function showAlert(message, type) {
+        // Удаляем существующие алерты
+        const existingAlerts = document.querySelectorAll('.alert-dismissible');
+        existingAlerts.forEach(alert => alert.remove());
+
+        const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+        const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-triangle';
+
+        const alert = document.createElement('div');
+        alert.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+        alert.style.cssText = 'top: 20px; right: 20px; z-index: 1050; min-width: 300px;';
+        alert.innerHTML = `
+            <i class="fas ${icon} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        document.body.appendChild(alert);
+
+        setTimeout(() => {
+            if (alert.parentNode) {
+                alert.remove();
+            }
+        }, 5000);
+    }
+
+    // Инициализация
+    document.addEventListener('DOMContentLoaded', function() {
+        loadCart();
+
+        // Фокус на поле адреса при загрузке
+        document.getElementById('shippingAddress')?.focus();
+    });
+</script>
+</body>
+</html>

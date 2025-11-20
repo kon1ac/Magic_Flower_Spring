@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="UTF-8">
+  <title>Каталог - Magic Flower</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    .product-card {
+      transition: transform 0.3s;
+      height: 100%;
+    }
+    .product-card:hover {
+      transform: translateY(-5px);
+    }
+    .filter-section {
+      background: #f8f9fa;
+      border-radius: 10px;
+      padding: 20px;
+    }
+    .price-range {
+      color: #e91e63;
+      font-weight: bold;
+    }
+    .in-cart-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: #28a745;
+    }
+    .cart-status {
+      background: #e8f5e8;
+      border: 1px solid #28a745;
+      border-radius: 5px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-light bg-light">
+  <div class="container">
+    <a class="navbar-brand" th:href="@{/}">
+      <i class="fas fa-spa me-2"></i>
+      <strong>Magic Flower</strong>
+    </a>
+    <div class="navbar-nav ms-auto">
+      <a class="btn btn-outline-primary" th:href="@{/}">
+        <i class="fas fa-arrow-left me-1"></i>На главную
+      </a>
+      <a class="btn btn-primary ms-2 position-relative" th:href="@{/cart}">
+        <i class="fas fa-shopping-cart me-1"></i>Корзина
+        <span class="badge bg-danger cart-badge" id="cartCount">0</span>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<div class="container mt-4">
+  <div class="row">
+    <!-- Фильтры -->
+    <div class="col-md-3">
+      <div class="filter-section mb-4">
+        <h5>Фильтры</h5>
+
+        <!-- Поиск -->
+        <div class="mb-3">
+          <label class="form-label">Поиск</label>
+          <input type="text" class="form-control" id="searchInput" placeholder="Название товара...">
+        </div>
+
+        <!-- Категории -->
+        <div class="mb-3">
+          <label class="form-label">Категория</label>
+          <select class="form-select" id="categoryFilter">
+            <option value="">Все категории</option>
+            <!-- Категории будут загружены через JavaScript -->
+          </select>
+        </div>
+
+        <!-- Цена -->
+        <div class="mb-3">
+          <label class="form-label">Цена</label>
+          <div class="row">
+            <div class="col-6">
+              <input type="number" class="form-control" id="minPrice" placeholder="От" min="0">
+            </div>
+            <div class="col-6">
+              <input type="number" class="form-control" id="maxPrice" placeholder="До" min="0">
+            </div>
+          </div>
+        </div>
+
+        <!-- Наличие -->
+        <div class="mb-3">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="inStockOnly" checked>
+            <label class="form-check-label" for="inStockOnly">
+              Только в наличии
+            </label>
+          </div>
+        </div>
+
+        <button class="btn btn-primary w-100" onclick="applyFilters()">
+          <i class="fas fa-filter me-1"></i>Применить
+        </button>
+      </div>
+    </div>
+
+    <!-- Товары -->
+    <div class="col-md-9">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1><i class="fas fa-store me-2"></i>Каталог товаров</h1>
+        <div class="d-flex gap-2">
+          <select class="form-select" id="sortSelect" onchange="applyFilters()">
+            <option value="name">По названию</option>
+            <option value="price_asc">По цене (возр.)</option>
+            <option value="price_desc">По цене (убыв.)</option>
+            <option value="newest">Сначала новые</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Сообщение о загрузке -->
+      <div id="loadingMessage" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status">
+          <span class="visually-hidden">Загрузка...</span>
+        </div>
+        <p class="mt-2">Загрузка товаров...</p>
+      </div>
+
+      <!-- Сетка товаров -->
+      <div class="row" id="productsGrid" style="display: none;">
+        <!-- Товары будут загружены через JavaScript -->
+      </div>
+
+      <!-- Пагинация -->
+      <nav aria-label="Page navigation" id="pagination" style="display: none;">
+        <ul class="pagination justify-content-center">
+          <!-- Пагинация будет сгенерирована через JavaScript -->
+        </ul>
+      </nav>
+
+      <!-- Сообщение об отсутствии товаров -->
+      <div id="noProductsMessage" class="text-center py-5" style="display: none;">
+        <i class="fas fa-search fa-3x text-muted mb-3"></i>
+        <h4>Товары не найдены</h4>
+        <p class="text-muted">Попробуйте изменить параметры фильтрации</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно товара -->
+<div class="modal fade" id="productModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="productModalTitle">Товар</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="productModalBody">
+        <!-- Содержимое будет загружено через JavaScript -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  let currentPage = 1;
+  const productsPerPage = 8;
+  let allProducts = [];
+  let filteredProducts = [];
+
+  // Загрузка товаров
+  async function loadProducts() {
+    showLoading(true);
+
+    try {
+      const response = await fetch('/api/products/active');
+      allProducts = await response.json();
+      applyFilters();
+    } catch (error) {
+      console.error('Error loading products:', error);
+      showError('Ошибка при загрузке товаров');
+    } finally {
+      showLoading(false);
+    }
+  }
+
+  // Загрузка категорий
+  async function loadCategories() {
+    try {
+      const response = await fetch('/api/categories');
+      const categories = await response.json();
+
+      const select = document.getElementById('categoryFilter');
+      select.innerHTML = '<option value="">Все категории</option>' +
+              categories.map(cat =>
+                      `<option value="${cat.categoryId}">${cat.categoryName}</option>`
+              ).join('');
+    } catch (error) {
+      console.error('Error loading categories:', error);
+    }
+  }
+
+  // Применение фильтров
+  async function applyFilters() {
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const categoryId = document.getElementById('categoryFilter').value;
+    const minPrice = document.getElementById('minPrice').value;
+    const maxPrice = document.getElementById('maxPrice').value;
+    const inStockOnly = document.getElementById('inStockOnly').checked;
+    const sortBy = document.getElementById('sortSelect').value;
+
+    filteredProducts = allProducts.filter(product => {
+      // Поиск по названию
+      if (searchTerm && !product.productName.toLowerCase().includes(searchTerm)) {
+        return false;
+      }
+
+      // Фильтр по категории
+      if (categoryId && (!product.category || product.category.categoryId != categoryId)) {
+        return false;
+      }
+
+      // Фильтр по цене
+      if (minPrice && product.price < parseFloat(minPrice)) {
+        return false;
+      }
+      if (maxPrice && product.price > parseFloat(maxPrice)) {
+        return false;
+      }
+
+      // Фильтр по наличию
+      if (inStockOnly && product.stockQuantity <= 0) {
+        return false;
+      }
+
+      return true;
+    });
+
+    // Сортировка
+    sortProducts(sortBy);
+
+    // Загружаем информацию о корзине
+    await loadCartInfoForProducts();
+
+    // Отображение
+    displayProducts();
+    updatePagination();
+  }
+
+  // Загрузка информации о корзине для товаров
+  async function loadCartInfoForProducts() {
+    if (filteredProducts.length === 0) return;
+
+    const productIds = filteredProducts.map(p => p.productId);
+    try {
+      const response = await fetch('/api/cart/items/batch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(productIds)
+      });
+
+      if (response.ok) {
+        const cartInfo = await response.json();
+
+        // Добавляем информацию о корзине к каждому товару
+        filteredProducts.forEach(product => {
+          const itemCartInfo = cartInfo.find(info => info.productId === product.productId);
+          product.cartInfo = itemCartInfo || { inCart: false, quantity: 0 };
+        });
+      }
+    } catch (error) {
+      console.error('Error loading cart info:', error);
+      // Если ошибка, устанавливаем всем товарам cartInfo по умолчанию
+      filteredProducts.forEach(product => {
+        product.cartInfo = { inCart: false, quantity: 0 };
+      });
+    }
+  }
+
+  // Сортировка товаров
+  function sortProducts(sortBy) {
+    switch(sortBy) {
+      case 'price_asc':
+        filteredProducts.sort((a, b) => a.price - b.price);
+        break;
+      case 'price_desc':
+        filteredProducts.sort((a, b) => b.price - a.price);
+        break;
+      case 'newest':
+        filteredProducts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        break;
+      default:
+        filteredProducts.sort((a, b) => a.productName.localeCompare(b.productName));
+    }
+  }
+
+  // Отображение товаров
+  function displayProducts() {
+    const container = document.getElementById('productsGrid');
+    const startIndex = (currentPage - 1) * productsPerPage;
+    const endIndex = startIndex + productsPerPage;
+    const productsToShow = filteredProducts.slice(startIndex, endIndex);
+
+    if (productsToShow.length === 0) {
+      container.style.display = 'none';
+      document.getElementById('noProductsMessage').style.display = 'block';
+      document.getElementById('pagination').style.display = 'none';
+      return;
+    }
+
+    document.getElementById('noProductsMessage').style.display = 'none';
+    container.style.display = 'flex';
+
+    container.innerHTML = productsToShow.map(product => `
+                <div class="col-md-6 col-lg-3 mb-4">
+                    <div class="card product-card h-100 position-relative">
+                        ${product.cartInfo.inCart ? `<span class="badge in-cart-badge">В корзине</span>` : ''}
+                        <img src="https://via.placeholder.com/300x200" class="card-img-top" alt="${product.productName}">
+                        <div class="card-body d-flex flex-column">
+                            <h6 class="card-title">${product.productName}</h6>
+                            <p class="card-text small text-muted flex-grow-1">${product.description || 'Описание отсутствует'}</p>
+                            <div class="mt-auto">
+                                <p class="h5 text-primary mb-2">${product.price} ₽</p>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <small class="text-muted">
+                                        ${product.stockQuantity > 0 ?
+            `<i class="fas fa-check text-success"></i> В наличии (${product.stockQuantity})` :
+            '<i class="fas fa-times text-danger"></i> Нет в наличии'}
+                                    </small>
+                                </div>
+
+                                ${product.cartInfo.inCart ? `
+                                    <div class="cart-status">
+                                        <i class="fas fa-shopping-cart text-success me-1"></i>
+                                        <span>В корзине: ${product.cartInfo.quantity} шт.</span>
+                                    </div>
+                                ` : ''}
+
+                                <div class="d-grid gap-2">
+                                    ${product.cartInfo.inCart ? `
+                                        <button class="btn btn-success btn-sm" disabled>
+                                            <i class="fas fa-check me-1"></i>Уже в корзине
+                                        </button>
+                                        <a href="/cart" class="btn btn-outline-primary btn-sm">
+                                            <i class="fas fa-shopping-cart me-1"></i>Перейти в корзину
+                                        </a>
+                                    ` : `
+                                        <button class="btn btn-primary btn-sm"
+                                                onclick="addToCart(${product.productId})"
+                                                ${product.stockQuantity <= 0 ? 'disabled' : ''}>
+                                            <i class="fas fa-cart-plus me-1"></i>В корзину
+                                        </button>
+                                    `}
+                                    <button class="btn btn-outline-secondary btn-sm"
+                                            onclick="showProductDetails(${product.productId})">
+                                        <i class="fas fa-info-circle me-1"></i>Подробнее
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+  }
+
+  // Пагинация
+  function updatePagination() {
+    const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
+    const pagination = document.getElementById('pagination');
+
+    if (totalPages <= 1) {
+      pagination.style.display = 'none';
+      return;
+    }
+
+    pagination.style.display = 'flex';
+
+    let paginationHTML = '';
+
+    // Предыдущая страница
+    paginationHTML += `
+                <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${currentPage - 1})">Назад</a>
+                </li>
+            `;
+
+    // Страницы
+    for (let i = 1; i <= totalPages; i++) {
+      paginationHTML += `
+                    <li class="page-item ${currentPage === i ? 'active' : ''}">
+                        <a class="page-link" href="#" onclick="changePage(${i})">${i}</a>
+                    </li>
+                `;
+    }
+
+    // Следующая страница
+    paginationHTML += `
+                <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${currentPage + 1})">Вперед</a>
+                </li>
+            `;
+
+    pagination.querySelector('ul').innerHTML = paginationHTML;
+  }
+
+  function changePage(page) {
+    currentPage = page;
+    displayProducts();
+    window.scrollTo(0, 0);
+  }
+
+  // Показать детали товара
+  async function showProductDetails(productId) {
+    try {
+      const response = await fetch(`/api/products/${productId}`);
+      const product = await response.json();
+
+      // Получаем информацию о корзине для этого товара
+      const cartInfo = await getCartItemInfo(productId);
+
+      document.getElementById('productModalTitle').textContent = product.productName;
+      document.getElementById('productModalBody').innerHTML = `
+                    <div class="row">
+                        <div class="col-md-6">
+                            <img src="https://via.placeholder.com/400x300" class="img-fluid rounded" alt="${product.productName}">
+                        </div>
+                        <div class="col-md-6">
+                            <h4>${product.productName}</h4>
+                            <p class="text-muted">${product.description || 'Описание отсутствует'}</p>
+                            <p><strong>Цена:</strong> <span class="h5 text-primary">${product.price} ₽</span></p>
+                            <p><strong>Наличие:</strong>
+                                ${product.stockQuantity > 0 ?
+              `<span class="text-success"><i class="fas fa-check"></i> В наличии (${product.stockQuantity} шт.)</span>` :
+              '<span class="text-danger"><i class="fas fa-times"></i> Нет в наличии</span>'}
+                            </p>
+                            ${product.category ? `<p><strong>Категория:</strong> ${product.category.categoryName}</p>` : ''}
+
+                            ${cartInfo.inCart ? `
+                                <div class="alert alert-success">
+                                    <i class="fas fa-shopping-cart me-2"></i>
+                                    Этот товар уже в вашей корзине (${cartInfo.quantity} шт.)
+                                </div>
+                            ` : ''}
+
+                            <div class="mt-4">
+                                ${cartInfo.inCart ? `
+                                    <button class="btn btn-success btn-lg" disabled>
+                                        <i class="fas fa-check me-2"></i>Уже в корзине
+                                    </button>
+                                    <a href="/cart" class="btn btn-primary btn-lg ms-2">
+                                        <i class="fas fa-shopping-cart me-2"></i>Перейти в корзину
+                                    </a>
+                                ` : `
+                                    <button class="btn btn-primary btn-lg"
+                                            onclick="addToCartFromModal(${product.productId})"
+                                            ${product.stockQuantity <= 0 ? 'disabled' : ''}>
+                                        <i class="fas fa-cart-plus me-2"></i>Добавить в корзину
+                                    </button>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+      new bootstrap.Modal(document.getElementById('productModal')).show();
+    } catch (error) {
+      console.error('Error loading product details:', error);
+      showError('Ошибка при загрузке информации о товаре');
+    }
+  }
+
+  // Получить информацию о товаре в корзине
+  async function getCartItemInfo(productId) {
+    try {
+      const response = await fetch(`/api/cart/items/${productId}`);
+      if (response.ok) {
+        return await response.json();
+      }
+      return { inCart: false, quantity: 0 };
+    } catch (error) {
+      console.error('Error getting cart item info:', error);
+      return { inCart: false, quantity: 0 };
+    }
+  }
+
+  // Добавление в корзину из каталога
+  async function addToCart(productId) {
+    try {
+      const response = await fetch('/api/cart/items', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          productId: productId,
+          quantity: 1
+        })
+      });
+
+      if (response.ok) {
+        updateCartCount();
+        showAlert('Товар добавлен в корзину!', 'success');
+        // Обновляем отображение товаров
+        setTimeout(() => applyFilters(), 500);
+      } else {
+        const errorText = await response.text();
+        showAlert(errorText || 'Ошибка при добавлении в корзину', 'error');
+      }
+    } catch (error) {
+      console.error('Error adding to cart:', error);
+      showAlert('Ошибка при добавлении в корзину', 'error');
+    }
+  }
+
+  // Добавление в корзину из модального окна
+  async function addToCartFromModal(productId) {
+    try {
+      const response = await fetch('/api/cart/items', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          productId: productId,
+          quantity: 1
+        })
+      });
+
+      if (response.ok) {
+        updateCartCount();
+        showAlert('Товар добавлен в корзину!', 'success');
+        // Закрываем модальное окно и обновляем страницу
+        bootstrap.Modal.getInstance(document.getElementById('productModal')).hide();
+        setTimeout(() => applyFilters(), 500);
+      } else {
+        const errorText = await response.text();
+        showAlert(errorText || 'Ошибка при добавлении в корзину', 'error');
+      }
+    } catch (error) {
+      console.error('Error adding to cart:', error);
+      showAlert('Ошибка при добавлении в корзину', 'error');
+    }
+  }
+
+  // Обновление счетчика корзины
+  async function updateCartCount() {
+    try {
+      const response = await fetch('/api/cart/count');
+      if (response.ok) {
+        const count = await response.json();
+        const cartBadge = document.getElementById('cartCount');
+        if (cartBadge) {
+          cartBadge.textContent = count;
+          cartBadge.style.display = count > 0 ? 'inline' : 'none';
+        }
+      }
+    } catch (error) {
+      console.error('Error updating cart count:', error);
+    }
+  }
+
+  // Вспомогательные функции
+  function showLoading(show) {
+    document.getElementById('loadingMessage').style.display = show ? 'block' : 'none';
+    document.getElementById('productsGrid').style.display = show ? 'none' : 'flex';
+  }
+
+  function showError(message) {
+    showAlert(message, 'error');
+  }
+
+  function showAlert(message, type) {
+    const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+    const alert = document.createElement('div');
+    alert.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+    alert.style.cssText = 'top: 20px; right: 20px; z-index: 1050; min-width: 300px;';
+    alert.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+    document.body.appendChild(alert);
+
+    setTimeout(() => {
+      alert.remove();
+    }, 3000);
+  }
+
+  // Инициализация
+  document.addEventListener('DOMContentLoaded', function() {
+    loadProducts();
+    loadCategories();
+    updateCartCount();
+
+    // Поиск при вводе
+    document.getElementById('searchInput').addEventListener('input', debounce(applyFilters, 300));
+  });
+
+  function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+      const later = () => {
+        clearTimeout(timeout);
+        func(...args);
+      };
+      clearTimeout(timeout);
+      timeout = setTimeout(later, wait);
+    };
+  }
+</script>
+</body>
+</html>

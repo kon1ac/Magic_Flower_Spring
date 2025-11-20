@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Управление пользователями - Magic Flower</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .action-buttons {
+            white-space: nowrap;
+        }
+        .status-active {
+            color: #198754;
+        }
+        .status-inactive {
+            color: #dc3545;
+        }
+        .admin-card {
+            transition: transform 0.2s;
+        }
+        .admin-card:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-light bg-light">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/}">
+            <i class="fas fa-spa me-2"></i>
+            <strong>Magic Flower</strong>
+        </a>
+        <div class="navbar-nav ms-auto">
+            <a class="btn btn-outline-primary me-2" th:href="@{/admin}">
+                <i class="fas fa-arrow-left me-1"></i>В админ-панель
+            </a>
+            <a class="btn btn-outline-secondary" th:href="@{/}">
+                <i class="fas fa-home me-1"></i>На сайт
+            </a>
+        </div>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1><i class="fas fa-users me-2"></i>Управление пользователями</h1>
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addUserModal">
+            <i class="fas fa-plus me-1"></i>Добавить пользователя
+        </button>
+    </div>
+
+    <!-- Статистика -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card admin-card text-center">
+                <div class="card-body">
+                    <h3 class="card-title text-primary" th:text="${totalUsers}">0</h3>
+                    <p class="card-text">Всего пользователей</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card admin-card text-center">
+                <div class="card-body">
+                    <h3 class="card-title text-success" th:text="${activeUsers}">0</h3>
+                    <p class="card-text">Активных</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card admin-card text-center">
+                <div class="card-body">
+                    <h3 class="card-title text-danger" th:text="${adminUsers}">0</h3>
+                    <p class="card-text">Администраторов</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card admin-card text-center">
+                <div class="card-body">
+                    <h3 class="card-title text-warning" th:text="${managerUsers}">0</h3>
+                    <p class="card-text">Менеджеров</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Таблица пользователей -->
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Логин</th>
+                        <th>Email</th>
+                        <th>Имя</th>
+                        <th>Телефон</th>
+                        <th>Роль</th>
+                        <th>Статус</th>
+                        <th>Дата регистрации</th>
+                        <th>Действия</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="user : ${users}">
+                        <td th:text="${user.userId}"></td>
+                        <td th:text="${user.username}"></td>
+                        <td th:text="${user.email}"></td>
+                        <td th:text="${user.firstName + ' ' + user.lastName}"></td>
+                        <td th:text="${user.phone ?: 'Не указан'}"></td>
+                        <td>
+                            <span th:if="${user.role.roleName == 'admin'}" class="badge bg-danger" th:text="${user.role.roleName}"></span>
+                            <span th:if="${user.role.roleName == 'manager'}" class="badge bg-warning" th:text="${user.role.roleName}"></span>
+                            <span th:if="${user.role.roleName == 'client'}" class="badge bg-primary" th:text="${user.role.roleName}"></span>
+                            <span th:if="${user.role.roleName != 'admin' and user.role.roleName != 'manager' and user.role.roleName != 'client'}"
+                                  class="badge bg-secondary" th:text="${user.role.roleName}"></span>
+                        </td>
+                        <td>
+                            <span th:if="${user.isActive}" class="status-active">
+                                <i class="fas fa-check-circle"></i> Активен
+                            </span>
+                            <span th:unless="${user.isActive}" class="status-inactive">
+                                <i class="fas fa-times-circle"></i> Неактивен
+                            </span>
+                        </td>
+                        <td th:text="${#temporals.format(user.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
+                        <td class="action-buttons">
+                            <button class="btn btn-sm btn-outline-primary me-1"
+                                    th:onclick="|editUser(${user.userId})|"
+                                    title="Редактировать">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button th:if="${user.isActive}"
+                                    class="btn btn-sm btn-outline-warning me-1"
+                                    th:onclick="|deactivateUser(${user.userId})|"
+                                    title="Деактивировать">
+                                <i class="fas fa-pause"></i>
+                            </button>
+                            <button th:unless="${user.isActive}"
+                                    class="btn btn-sm btn-outline-success me-1"
+                                    th:onclick="|activateUser(${user.userId})|"
+                                    title="Активировать">
+                                <i class="fas fa-play"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger"
+                                    th:onclick="|deleteUser(${user.userId})|"
+                                    title="Удалить">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно добавления пользователя -->
+<div class="modal fade" id="addUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Добавить пользователя</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addUserForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Логин *</label>
+                        <input type="text" class="form-control" name="username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email *</label>
+                        <input type="email" class="form-control" name="email" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Пароль *</label>
+                        <input type="password" class="form-control" name="password" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Имя *</label>
+                                <input type="text" class="form-control" name="firstName" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Фамилия *</label>
+                                <input type="text" class="form-control" name="lastName" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Телефон</label>
+                        <input type="tel" class="form-control" name="phone">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Роль *</label>
+                        <select class="form-select" name="roleName" required>
+                            <option value="">Выберите роль</option>
+                            <option th:each="role : ${roles}"
+                                    th:value="${role.roleName}"
+                                    th:text="${role.roleName}"></option>
+                        </select>
+                    </div>
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" name="isActive" checked>
+                        <label class="form-check-label">Активный пользователь</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Добавить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно редактирования пользователя -->
+<div class="modal fade" id="editUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Редактировать пользователя</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editUserForm">
+                <input type="hidden" name="userId" id="editUserId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Логин *</label>
+                        <input type="text" class="form-control" name="username" id="editUsername" required readonly>
+                        <div class="form-text">Логин нельзя изменить</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email *</label>
+                        <input type="email" class="form-control" name="email" id="editEmail" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Новый пароль</label>
+                        <input type="password" class="form-control" name="password" id="editPassword">
+                        <div class="form-text">Оставьте пустым, если не хотите менять пароль</div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Имя *</label>
+                                <input type="text" class="form-control" name="firstName" id="editFirstName" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Фамилия *</label>
+                                <input type="text" class="form-control" name="lastName" id="editLastName" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Телефон</label>
+                        <input type="tel" class="form-control" name="phone" id="editPhone">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Роль *</label>
+                        <select class="form-select" name="roleName" id="editRoleName" required>
+                            <option value="">Выберите роль</option>
+                            <option th:each="role : ${roles}"
+                                    th:value="${role.roleName}"
+                                    th:text="${role.roleName}"></option>
+                        </select>
+                    </div>
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" name="isActive" id="editIsActive">
+                        <label class="form-check-label">Активный пользователь</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Добавление пользователя
+    document.getElementById('addUserForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        const formData = new FormData(this);
+        const userData = {
+            username: formData.get('username'),
+            email: formData.get('email'),
+            password: formData.get('password'),
+            firstName: formData.get('firstName'),
+            lastName: formData.get('lastName'),
+            phone: formData.get('phone'),
+            roleName: formData.get('roleName'),
+            isActive: formData.get('isActive') === 'on'
+        };
+
+        try {
+            const response = await fetch('/api/admin/users', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(userData)
+            });
+
+            if (response.ok) {
+                location.reload();
+            } else {
+                const error = await response.text();
+                alert('Ошибка при добавлении пользователя: ' + error);
+            }
+        } catch (error) {
+            alert('Ошибка сети: ' + error.message);
+        }
+    });
+
+    // Редактирование пользователя
+    async function editUser(userId) {
+        try {
+            const response = await fetch(`/api/admin/users/${userId}`);
+            if (!response.ok) {
+                throw new Error('Ошибка загрузки данных');
+            }
+            const user = await response.json();
+
+            document.getElementById('editUserId').value = user.userId;
+            document.getElementById('editUsername').value = user.username;
+            document.getElementById('editEmail').value = user.email;
+            document.getElementById('editFirstName').value = user.firstName;
+            document.getElementById('editLastName').value = user.lastName;
+            document.getElementById('editPhone').value = user.phone || '';
+            document.getElementById('editRoleName').value = user.role.roleName;
+            document.getElementById('editIsActive').checked = user.isActive;
+
+            new bootstrap.Modal(document.getElementById('editUserModal')).show();
+        } catch (error) {
+            alert('Ошибка загрузки данных пользователя: ' + error.message);
+        }
+    }
+
+    document.getElementById('editUserForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        const formData = new FormData(this);
+        const userData = {
+            email: formData.get('email'),
+            firstName: formData.get('firstName'),
+            lastName: formData.get('lastName'),
+            phone: formData.get('phone'),
+            roleName: formData.get('roleName'),
+            isActive: formData.get('isActive') === 'on'
+        };
+
+        // Добавляем пароль только если он указан
+        const password = formData.get('password');
+        if (password) {
+            userData.password = password;
+        }
+
+        try {
+            const response = await fetch(`/api/admin/users/${formData.get('userId')}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(userData)
+            });
+
+            if (response.ok) {
+                location.reload();
+            } else {
+                const error = await response.text();
+                alert('Ошибка при обновлении пользователя: ' + error);
+            }
+        } catch (error) {
+            alert('Ошибка сети: ' + error.message);
+        }
+    });
+
+    // Активация/деактивация пользователя
+    async function activateUser(userId) {
+        if (confirm('Активировать пользователя?')) {
+            try {
+                const response = await fetch(`/api/admin/users/${userId}/activate`, {
+                    method: 'PUT'
+                });
+                if (response.ok) {
+                    location.reload();
+                } else {
+                    alert('Ошибка активации пользователя');
+                }
+            } catch (error) {
+                alert('Ошибка сети при активации пользователя');
+            }
+        }
+    }
+
+    async function deactivateUser(userId) {
+        if (confirm('Деактивировать пользователя?')) {
+            try {
+                const response = await fetch(`/api/admin/users/${userId}/deactivate`, {
+                    method: 'PUT'
+                });
+                if (response.ok) {
+                    location.reload();
+                } else {
+                    alert('Ошибка деактивации пользователя');
+                }
+            } catch (error) {
+                alert('Ошибка сети при деактивации пользователя');
+            }
+        }
+    }
+
+    // Удаление пользователя
+    async function deleteUser(userId) {
+        if (confirm('Вы уверены, что хотите удалить пользователя? Это действие нельзя отменить.')) {
+            try {
+                const response = await fetch(`/api/admin/users/${userId}`, {
+                    method: 'DELETE'
+                });
+                if (response.ok) {
+                    location.reload();
+                } else {
+                    alert('Ошибка при удалении пользователя');
+                }
+            } catch (error) {
+                alert('Ошибка сети при удалении пользователя');
+            }
+        }
+    }
+</script>
+</body>
+</html>

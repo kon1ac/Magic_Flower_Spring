@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <title>Управление заказами - Magic Flower</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .my-order {
+            background-color: #f8f9fa;
+            border-left: 4px solid #007bff !important;
+        }
+        .action-buttons {
+            min-width: 220px;
+        }
+        .product-image {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+        .stats-card {
+            transition: transform 0.2s;
+        }
+        .stats-card:hover {
+            transform: translateY(-2px);
+        }
+        .table-hover tbody tr:hover {
+            background-color: rgba(0, 123, 255, 0.05);
+        }
+        .filter-active {
+            background-color: #007bff !important;
+            color: white !important;
+        }
+        .cursor-pointer {
+            cursor: pointer;
+        }
+        .status-badge {
+            font-size: 0.75em;
+        }
+        .quick-actions {
+            min-width: 120px;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-light bg-light">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/}">
+            <i class="fas fa-spa me-2"></i>
+            <strong>Magic Flower</strong>
+        </a>
+        <div class="navbar-nav ms-auto">
+            <a class="btn btn-outline-primary me-2" th:href="@{/admin}">
+                <i class="fas fa-arrow-left me-1"></i>В админ-панель
+            </a>
+            <a class="btn btn-outline-info me-2" th:href="@{/orders}">
+                <i class="fas fa-user me-1"></i>Мои заказы
+            </a>
+            <a class="btn btn-outline-secondary" th:href="@{/}">
+                <i class="fas fa-home me-1"></i>На сайт
+            </a>
+        </div>
+    </div>
+</nav>
+
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h1><i class="fas fa-tasks me-2"></i>Управление заказами</h1>
+                    <p class="text-muted mb-0">Все заказы системы - управление статусами</p>
+                </div>
+                <div class="alert alert-info mb-0">
+                    <small>
+                        <i class="fas fa-info-circle me-1"></i>
+                        Вы работаете как менеджер
+                    </small>
+                </div>
+            </div>
+
+            <!-- Статистика в реальном времени -->
+            <div class="row mb-4">
+                <div class="col-md-2">
+                    <div class="card stats-card text-white bg-primary">
+                        <div class="card-body text-center">
+                            <h4 th:text="${totalOrders}">0</h4>
+                            <small>Всего заказов</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="card stats-card text-white bg-warning">
+                        <div class="card-body text-center">
+                            <h4 th:text="${pendingOrders}">0</h4>
+                            <small>Ожидают</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="card stats-card text-white bg-info">
+                        <div class="card-body text-center">
+                            <h4 th:text="${processingOrders}">0</h4>
+                            <small>В работе</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="card stats-card text-white bg-success">
+                        <div class="card-body text-center">
+                            <h4 th:text="${completedOrders}">0</h4>
+                            <small>Завершены</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="card stats-card text-white bg-danger">
+                        <div class="card-body text-center">
+                            <h4 th:text="${cancelledOrders}">0</h4>
+                            <small>Отменены</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Фильтры и управление -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-6">
+                            <h6 class="card-title mb-3">Фильтр заказов</h6>
+                            <div class="btn-group" role="group">
+                                <button type="button" class="btn btn-outline-primary filter-btn active" data-filter="all">
+                                    Все
+                                </button>
+                                <button type="button" class="btn btn-outline-warning filter-btn" data-filter="pending">
+                                    Ожидают
+                                </button>
+                                <button type="button" class="btn btn-outline-info filter-btn" data-filter="processing">
+                                    В работе
+                                </button>
+                                <button type="button" class="btn btn-outline-success filter-btn" data-filter="completed">
+                                    Завершены
+                                </button>
+                                <button type="button" class="btn btn-outline-danger filter-btn" data-filter="cancelled">
+                                    Отменены
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="d-flex gap-2">
+                                <div class="input-group">
+                                    <input type="text" class="form-control" placeholder="Поиск по ID или клиенту..." id="searchInput">
+                                    <button class="btn btn-outline-secondary" type="button" onclick="searchOrders()">
+                                        <i class="fas fa-search"></i>
+                                    </button>
+                                </div>
+                                <button class="btn btn-outline-secondary" onclick="refreshOrders()" title="Обновить">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Таблица заказов -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-list me-2"></i>Список заказов
+                        <span class="badge bg-primary ms-2" id="ordersCountBadge">
+                            <span th:text="${orders != null ? orders.size() : 0}">0</span> заказов
+                        </span>
+                    </h5>
+                    <div class="text-muted">
+                        <small>Последнее обновление: <span id="lastUpdateTime"></span></small>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0">
+                            <thead class="table-light">
+                            <tr>
+                                <th class="cursor-pointer" onclick="sortTable('orderId')">
+                                    № <i class="fas fa-sort ms-1"></i>
+                                </th>
+                                <th class="cursor-pointer" onclick="sortTable('customer')">
+                                    Клиент <i class="fas fa-sort ms-1"></i>
+                                </th>
+                                <th class="cursor-pointer" onclick="sortTable('date')">
+                                    Дата <i class="fas fa-sort ms-1"></i>
+                                </th>
+                                <th class="cursor-pointer" onclick="sortTable('amount')">
+                                    Сумма <i class="fas fa-sort ms-1"></i>
+                                </th>
+                                <th>Статус</th>
+                                <th>Менеджер</th>
+                                <th>Действия</th>
+                            </tr>
+                            </thead>
+                            <tbody id="ordersTableBody">
+                            <tr th:each="order : ${orders}"
+                                th:id="'order-row-' + ${order.orderId}"
+                                th:classappend="${order.user.userId == currentUserId} ? 'my-order' : ''"
+                                th:data-status="${order.status}"
+                                class="order-row cursor-pointer">
+                                <td th:text="${order.orderId}"></td>
+                                <td>
+                                    <div>
+                                        <strong th:text="${order.user.firstName + ' ' + order.user.lastName}"></strong>
+                                        <br>
+                                        <small class="text-muted" th:text="${order.user.email}"></small>
+                                    </div>
+                                </td>
+                                <td th:text="${#temporals.format(order.orderDate, 'dd.MM.yyyy HH:mm')}"></td>
+                                <td>
+                                    <strong th:text="${#numbers.formatDecimal(order.totalAmount, 0, 2) + ' ₽'}"></strong>
+                                </td>
+                                <td>
+                                    <span th:if="${order.status == 'pending'}"
+                                          class="badge bg-warning status-badge">Ожидает</span>
+                                    <span th:if="${order.status == 'processing'}"
+                                          class="badge bg-info status-badge">В работе</span>
+                                    <span th:if="${order.status == 'completed'}"
+                                          class="badge bg-success status-badge">Завершен</span>
+                                    <span th:if="${order.status == 'cancelled'}"
+                                          class="badge bg-danger status-badge">Отменен</span>
+                                </td>
+                                <td>
+                                    <span th:if="${order.manager != null}"
+                                          th:text="${order.manager.firstName + ' ' + order.manager.lastName}"></span>
+                                    <span th:if="${order.manager == null}" class="text-muted">Не назначен</span>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm action-buttons">
+                                        <!-- Просмотр деталей -->
+                                        <button class="btn btn-outline-info"
+                                                th:onclick="'viewOrderDetails(' + ${order.orderId} + ')'"
+                                                title="Просмотр деталей">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+
+                                        <!-- Взять в работу -->
+                                        <button th:if="${order.status == 'pending'}"
+                                                class="btn btn-outline-primary"
+                                                th:onclick="'takeOrder(' + ${order.orderId} + ')'"
+                                                title="Взять в работу">
+                                            <i class="fas fa-play"></i>
+                                        </button>
+
+                                        <!-- Завершить заказ -->
+                                        <button th:if="${order.status == 'processing'}"
+                                                class="btn btn-outline-success"
+                                                th:onclick="'completeOrder(' + ${order.orderId} + ')'"
+                                                title="Завершить заказ">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+
+                                        <!-- Изменить статус -->
+                                        <button class="btn btn-outline-secondary"
+                                                th:onclick="'showStatusModal(' + ${order.orderId} + ')'"
+                                                title="Изменить статус">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+
+                                        <!-- Отмена заказа -->
+                                        <button th:if="${order.status == 'pending' or order.status == 'processing'}"
+                                                class="btn btn-outline-warning"
+                                                th:onclick="'cancelOrder(' + ${order.orderId} + ')'"
+                                                title="Отменить заказ">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Empty state -->
+                    <div th:if="${orders == null or orders.empty}" class="text-center py-5">
+                        <i class="fas fa-shopping-cart fa-4x text-muted mb-3"></i>
+                        <h3>Заказов нет</h3>
+                        <p class="text-muted">В системе пока нет заказов</p>
+                        <a th:href="@{/catalog}" class="btn btn-primary">
+                            <i class="fas fa-store me-2"></i>Перейти в каталог
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно деталей заказа -->
+<div class="modal fade" id="orderDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-file-invoice me-2"></i>
+                    Детали заказа #<span id="modalOrderId"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="orderDetailsContent">
+                <!-- Контент будет загружен через JavaScript -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i>Закрыть
+                </button>
+                <button type="button" class="btn btn-primary" onclick="printOrderDetails()">
+                    <i class="fas fa-print me-1"></i>Печать
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно изменения статуса -->
+<div class="modal fade" id="statusModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-edit me-2"></i>
+                    Изменение статуса заказа #<span id="statusOrderId"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Новый статус</label>
+                    <select class="form-select" id="statusSelect">
+                        <option value="pending">🟡 Ожидает обработки</option>
+                        <option value="processing">🔵 В обработке</option>
+                        <option value="completed">🟢 Завершен</option>
+                        <option value="cancelled">🔴 Отменен</option>
+                    </select>
+                </div>
+                <div class="alert alert-info">
+                    <small>
+                        <i class="fas fa-info-circle me-1"></i>
+                        При изменении статуса система автоматически управляет запасами товаров
+                    </small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i>Отмена
+                </button>
+                <button type="button" class="btn btn-primary" onclick="updateOrderStatus()">
+                    <i class="fas fa-save me-1"></i>Сохранить
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let currentFilter = 'all';
+    let currentSort = { field: 'orderId', direction: 'desc' };
+    let currentOrderId = null;
+
+    // Инициализация
+    document.addEventListener('DOMContentLoaded', function() {
+        updateLastUpdateTime();
+        setupEventListeners();
+        setupAutoRefresh();
+    });
+
+    // Настройка обработчиков событий
+    function setupEventListeners() {
+        // Фильтры
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active', 'filter-active'));
+                this.classList.add('active', 'filter-active');
+                currentFilter = this.dataset.filter;
+                filterOrders();
+            });
+        });
+
+        // Поиск при нажатии Enter
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                searchOrders();
+            }
+        });
+
+        // Клик по строкам таблицы
+        document.querySelectorAll('.order-row').forEach(row => {
+            row.addEventListener('click', function(e) {
+                if (e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
+                const orderId = this.cells[0].textContent;
+                viewOrderDetails(orderId);
+            });
+        });
+    }
+
+    // Автообновление каждые 30 секунд
+    function setupAutoRefresh() {
+        setInterval(() => {
+            if (!document.hidden) {
+                refreshOrders();
+            }
+        }, 30000);
+    }
+
+    // Обновление времени последнего обновления
+    function updateLastUpdateTime() {
+        const now = new Date();
+        document.getElementById('lastUpdateTime').textContent =
+            now.toLocaleTimeString('ru-RU');
+    }
+
+    // Фильтрация заказов
+    function filterOrders() {
+        const rows = document.querySelectorAll('.order-row');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const status = row.dataset.status;
+            const show = currentFilter === 'all' || status === currentFilter;
+            row.style.display = show ? '' : 'none';
+            if (show) visibleCount++;
+        });
+
+        document.getElementById('ordersCountBadge').innerHTML = `${visibleCount} заказов`;
+    }
+
+    // Поиск заказов
+    function searchOrders() {
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        const rows = document.querySelectorAll('.order-row');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const orderId = row.cells[0].textContent;
+            const customerName = row.cells[1].textContent.toLowerCase();
+            const show = orderId.includes(searchTerm) || customerName.includes(searchTerm);
+            row.style.display = show ? '' : 'none';
+            if (show) visibleCount++;
+        });
+
+        document.getElementById('ordersCountBadge').innerHTML = `${visibleCount} заказов`;
+    }
+
+    // Сортировка таблицы
+    function sortTable(field) {
+        if (currentSort.field === field) {
+            currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            currentSort.field = field;
+            currentSort.direction = 'asc';
+        }
+        console.log(`Сортировка по полю: ${field}, направление: ${currentSort.direction}`);
+    }
+
+    // Обновление списка заказов
+    async function refreshOrders() {
+        try {
+            const refreshBtn = document.querySelector('button[onclick="refreshOrders()"]');
+            const originalHtml = refreshBtn.innerHTML;
+            refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            refreshBtn.disabled = true;
+
+            location.reload();
+
+        } catch (error) {
+            console.error('Ошибка обновления:', error);
+            showAlert('Ошибка при обновлении данных', 'danger');
+        }
+    }
+
+    // Функция просмотра деталей заказа
+    async function viewOrderDetails(orderId) {
+        try {
+            document.getElementById('orderDetailsContent').innerHTML = `
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Загрузка...</span>
+                    </div>
+                    <p class="mt-2">Загрузка деталей заказа...</p>
+                </div>
+            `;
+
+            const modal = new bootstrap.Modal(document.getElementById('orderDetailsModal'));
+            modal.show();
+
+            const response = await fetch('/api/orders/' + orderId);
+            if (!response.ok) throw new Error('Ошибка загрузки данных заказа');
+
+            const order = await response.json();
+
+            const itemsResponse = await fetch('/api/orders/' + orderId + '/items');
+            const orderItems = itemsResponse.ok ? await itemsResponse.json() : [];
+
+            document.getElementById('modalOrderId').textContent = order.orderId;
+
+            const modalContent = createOrderDetailsContent(order, orderItems);
+            document.getElementById('orderDetailsContent').innerHTML = modalContent;
+
+        } catch (error) {
+            console.error('Error loading order details:', error);
+            document.getElementById('orderDetailsContent').innerHTML = `
+                <div class="alert alert-danger">
+                    <h5><i class="fas fa-exclamation-triangle me-2"></i>Ошибка при загрузке деталей заказа</h5>
+                    <p>${error.message}</p>
+                    <button class="btn btn-primary" onclick="viewOrderDetails(${orderId})">
+                        <i class="fas fa-redo me-1"></i>Попробовать снова
+                    </button>
+                </div>
+            `;
+        }
+    }
+
+    // Создание контента для модального окна деталей заказа
+    function createOrderDetailsContent(order, orderItems) {
+        const itemsHtml = orderItems && orderItems.length > 0 ? `
+            <div class="table-responsive mt-3">
+                <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Товар</th>
+                            <th>Цена</th>
+                            <th>Количество</th>
+                            <th>Сумма</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${orderItems.map(item => `
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <img src="${item.product.imageUrl || 'https://via.placeholder.com/60x60?text=Товар'}"
+                                             alt="${item.product.productName}"
+                                             class="product-image me-3"
+                                             onerror="this.src='https://via.placeholder.com/60x60?text=Товар'">
+                                        <div>
+                                            <strong>${item.product.productName}</strong>
+                                            ${item.product.description ? `<br><small class="text-muted">${item.product.description}</small>` : ''}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="align-middle">${item.unitPrice} ₽</td>
+                                <td class="align-middle">${item.quantity} шт.</td>
+                                <td class="align-middle"><strong>${item.subtotal} ₽</strong></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-primary">
+                            <td colspan="3" class="text-end"><strong>Общая сумма:</strong></td>
+                            <td><strong>${order.totalAmount} ₽</strong></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        ` : '<div class="alert alert-info mt-3">Товары в заказе не найдены</div>';
+
+        return `
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0"><i class="fas fa-user me-2"></i>Информация о клиенте</h6>
+                        </div>
+                        <div class="card-body">
+                            <p><strong>Имя:</strong> ${order.user.firstName} ${order.user.lastName}</p>
+                            <p><strong>Email:</strong> ${order.user.email}</p>
+                            <p><strong>Телефон:</strong> ${order.user.phone || 'Не указан'}</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Информация о заказе</h6>
+                        </div>
+                        <div class="card-body">
+                            <p><strong>Дата заказа:</strong> ${new Date(order.orderDate).toLocaleString('ru-RU')}</p>
+                            <p><strong>Статус:</strong>
+                                <span class="badge ${getStatusBadgeClass(order.status)}">
+                                    ${getStatusText(order.status)}
+                                </span>
+                            </p>
+                            <p><strong>Менеджер:</strong> ${order.manager ? order.manager.firstName + ' ' + order.manager.lastName : 'Не назначен'}</p>
+                            <p><strong>Общая сумма:</strong> <span class="h5 text-primary">${order.totalAmount} ₽</span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mt-3">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0"><i class="fas fa-truck me-2"></i>Доставка</h6>
+                        </div>
+                        <div class="card-body">
+                            <p><strong>Адрес доставки:</strong> ${order.shippingAddress}</p>
+                            ${order.customerNotes ? `
+                                <p><strong>Комментарий клиента:</strong>
+                                    <em>"${order.customerNotes}"</em>
+                                </p>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mt-3">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0"><i class="fas fa-boxes me-2"></i>Товары в заказе</h6>
+                            <span class="badge bg-primary">${orderItems.length} товар(ов)</span>
+                        </div>
+                        <div class="card-body">
+                            ${itemsHtml}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // Показать модальное окно изменения статуса
+    function showStatusModal(orderId) {
+        currentOrderId = orderId;
+        document.getElementById('statusOrderId').textContent = orderId;
+
+        const currentStatus = document.querySelector(`#order-row-${orderId} [class*="badge bg-"]`).classList[2];
+        const statusMap = {
+            'bg-warning': 'pending',
+            'bg-info': 'processing',
+            'bg-success': 'completed',
+            'bg-danger': 'cancelled'
+        };
+
+        document.getElementById('statusSelect').value = statusMap[currentStatus] || 'pending';
+
+        const modal = new bootstrap.Modal(document.getElementById('statusModal'));
+        modal.show();
+    }
+
+    // Обновить статус заказа
+    async function updateOrderStatus() {
+        const newStatus = document.getElementById('statusSelect').value;
+
+        try {
+            const response = await fetch(`/api/orders/${currentOrderId}/status?status=${newStatus}`, {
+                method: 'PUT'
+            });
+
+            if (response.ok) {
+                showAlert('Статус заказа успешно обновлен', 'success');
+                bootstrap.Modal.getInstance(document.getElementById('statusModal')).hide();
+                refreshOrders();
+            } else {
+                throw new Error('Ошибка при обновлении статуса');
+            }
+        } catch (error) {
+            console.error('Error updating status:', error);
+            showAlert('Ошибка при обновлении статуса: ' + error.message, 'danger');
+        }
+    }
+
+    // Взять заказ в работу
+    async function takeOrder(orderId) {
+        if (!confirm('Взять заказ в работу?')) return;
+
+        try {
+            const response = await fetch('/api/orders/' + orderId + '/take', {
+                method: 'POST'
+            });
+
+            if (response.ok) {
+                showAlert('Заказ успешно взят в работу', 'success');
+                refreshOrders();
+            } else {
+                const errorData = await response.json();
+                throw new Error(errorData.message || 'Ошибка при взятии заказа в работу');
+            }
+        } catch (error) {
+            console.error('Error taking order:', error);
+            showAlert('Ошибка при взятии заказа в работу: ' + error.message, 'danger');
+        }
+    }
+
+    // Завершить заказ
+    async function completeOrder(orderId) {
+        if (!confirm('Завершить заказ?')) return;
+
+        try {
+            const response = await fetch('/api/orders/' + orderId + '/complete', {
+                method: 'POST'
+            });
+
+            if (response.ok) {
+                showAlert('Заказ успешно завершен', 'success');
+                refreshOrders();
+            } else {
+                const errorData = await response.json();
+                throw new Error(errorData.message || 'Ошибка при завершении заказа');
+            }
+        } catch (error) {
+            console.error('Error completing order:', error);
+            showAlert('Ошибка при завершении заказа: ' + error.message, 'danger');
+        }
+    }
+
+    // Отменить заказ
+    async function cancelOrder(orderId) {
+        if (!confirm('Отменить заказ?')) return;
+
+        try {
+            const response = await fetch('/api/orders/' + orderId + '/cancel', {
+                method: 'POST'
+            });
+
+            if (response.ok) {
+                showAlert('Заказ успешно отменен', 'success');
+                refreshOrders();
+            } else {
+                const errorData = await response.json();
+                throw new Error(errorData.message || 'Ошибка при отмене заказа');
+            }
+        } catch (error) {
+            console.error('Error cancelling order:', error);
+            showAlert('Ошибка при отмене заказа: ' + error.message, 'danger');
+        }
+    }
+
+    // Печать деталей заказа
+    function printOrderDetails() {
+        const modalContent = document.getElementById('orderDetailsContent').innerHTML;
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(`
+            <html>
+                <head>
+                    <title>Заказ #${document.getElementById('modalOrderId').textContent}</title>
+                    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+                    <style>
+                        body { padding: 20px; }
+                        .card { border: 1px solid #dee2e6; margin-bottom: 20px; }
+                        .card-header { background-color: #f8f9fa; border-bottom: 1px solid #dee2e6; }
+                    </style>
+                </head>
+                <body>
+                    <h1>Заказ #${document.getElementById('modalOrderId').textContent}</h1>
+                    ${modalContent}
+                    <script>
+                        window.onload = function() { window.print(); }
+                    <\/script>
+                </body>
+            </html>
+        `);
+        printWindow.document.close();
+    }
+
+    // Вспомогательные функции
+    function getStatusBadgeClass(status) {
+        switch(status) {
+            case 'pending': return 'bg-warning';
+            case 'processing': return 'bg-info';
+            case 'completed': return 'bg-success';
+            case 'cancelled': return 'bg-danger';
+            default: return 'bg-secondary';
+        }
+    }
+
+    function getStatusText(status) {
+        switch(status) {
+            case 'pending': return 'Ожидает обработки';
+            case 'processing': return 'В работе';
+            case 'completed': return 'Завершен';
+            case 'cancelled': return 'Отменен';
+            default: return status;
+        }
+    }
+
+    // Уведомления
+    function showAlert(message, type) {
+        const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+        const alert = document.createElement('div');
+        alert.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+        alert.style.cssText = 'top: 20px; right: 20px; z-index: 1060; min-width: 300px;';
+        alert.innerHTML = `
+            <i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-triangle'} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        document.body.appendChild(alert);
+
+        setTimeout(() => {
+            if (alert.parentNode) alert.remove();
+        }, 5000);
+    }
+</script>
+</body>
+</html>
